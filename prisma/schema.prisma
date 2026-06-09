@@ -1,0 +1,96 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String         @id @default(uuid())
+  email        String         @unique
+  passwordHash String
+  fullName     String
+  phoneNumber  String
+  role         String         @default("USER") // "USER" | "ADMIN"
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  reports      Report[]       @relation("UserReports")
+  claims       Claim[]        @relation("UserClaims")
+  messages     Message[]      @relation("UserMessages")
+  notifications Notification[] @relation("UserNotifications")
+}
+
+model Report {
+  id                   String   @id @default(uuid())
+  type                 String   // "LOST" | "FOUND"
+  reporterId           String
+  reporter             User     @relation("UserReports", fields: [reporterId], references: [id], onDelete: Cascade)
+  title                String
+  description          String
+  categoryId           String   // e.g., "electronics", "documents", "wallets", "others"
+  location             String
+  dateEvent            DateTime
+  status               String   @default("OPEN") // "OPEN" | "MATCHED" | "RESOLVED" | "CLOSED"
+  photoUrls            String   @default("") // Comma-separated image URLs or empty string
+  verificationQuestion String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  claimsAsFound Claim[] @relation("ReportFoundClaims")
+  claimsAsLost  Claim[] @relation("ReportLostClaims")
+
+  matchesAsLost  Match[] @relation("ReportLostMatches")
+  matchesAsFound Match[] @relation("ReportFoundMatches")
+}
+
+model Claim {
+  id                 String   @id @default(uuid())
+  reportFoundId      String
+  reportFound        Report   @relation("ReportFoundClaims", fields: [reportFoundId], references: [id], onDelete: Cascade)
+  reportLostId       String?
+  reportLost         Report?  @relation("ReportLostClaims", fields: [reportLostId], references: [id], onDelete: SetNull)
+  claimerId          String
+  claimer            User     @relation("UserClaims", fields: [claimerId], references: [id], onDelete: Cascade)
+  status             String   @default("PENDING") // "PENDING" | "APPROVED" | "REJECTED" | "COMPLETED"
+  verificationAnswer String
+  proofPhotoUrl      String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  messages           Message[] @relation("ClaimMessages")
+}
+
+model Match {
+  id            String   @id @default(uuid())
+  reportLostId  String
+  reportLost    Report   @relation("ReportLostMatches", fields: [reportLostId], references: [id], onDelete: Cascade)
+  reportFoundId String
+  reportFound   Report   @relation("ReportFoundMatches", fields: [reportFoundId], references: [id], onDelete: Cascade)
+  score         Int      // 0 to 100
+  status        String   @default("PENDING") // "PENDING" | "CONFIRMED" | "REJECTED"
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  claimId   String
+  claim     Claim    @relation("ClaimMessages", fields: [claimId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User     @relation("UserMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  text      String
+  sentAt    DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
